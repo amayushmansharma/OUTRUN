@@ -24103,13 +24103,13 @@ void main(){
           cond: r.cond
         }), ".is-primary", "start");
         let resumeBtn = n.isDriving?.() ? mkBtn("Back to Drive", () => n.emit("resume"), "", "resume") : null;
-        launchWrap.replaceChildren(goBtn, resumeBtn);
+        launchWrap.replaceChildren(...[goBtn, resumeBtn].filter(Boolean));
         rightCol.replaceChildren(configWrap, routeWrap, condWrap, launchWrap);
       } else {
         let resumeBtn = (r.phase === "roam" || r.phase === "racing" || r.phase === "countdown")
           ? mkBtn(r.phase === "roam" ? "Join Free Roam" : "Join Race", () => n.emit("mpJoinActive"), ".is-primary", "joinActive")
           : null;
-        rightCol.replaceChildren(
+        rightCol.replaceChildren(...[
           at("div.mp-block", {},
             at("span.mp-label", {}, "Host Selection"),
             at("p.line", { style: "margin-top:0" }, `Mode: ${r.mode === "race" ? `Race Mode (${activeRoute?.name || r.route})` : "Free Roam"}`),
@@ -24117,7 +24117,7 @@ void main(){
             at("p.line", { style: "margin-top:0" }, `Weather: ${(L0.find(c => c.id === r.cond) || L0[0]).name}`)
           ),
           resumeBtn ? at("div.mp-row", {}, resumeBtn) : null
-        );
+        ].filter(Boolean));
       }
     }
 
