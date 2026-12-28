@@ -22233,6 +22233,7 @@ void main(){
       c = 0,
       u = null,
       h = new Map,
+      suppressKey = "",
       f = () => a && a.isConnected,
       d = T => {
         T !== o && (o = T, n.dataset.input = T)
@@ -22298,9 +22299,19 @@ void main(){
       let z = () => {
         T.preventDefault(), T.stopImmediatePropagation()
       };
-      if (s?.(T.key)) return z();
+      if (s?.(T.key)) {
+        suppressKey = (T.key === " " || T.key === "Enter") ? T.key : "";
+        return z();
+      }
+      suppressKey = "";
       ib[T.key] ? (z(), g(ib[T.key])) : T.key === "Enter" || T.key === " " && !T.repeat ? (z(), T.repeat || x()) : T.key === "Escape" || T.key === "Backspace" ? (z(), T.repeat || t()) : T.key === "Tab" ? (z(), i(T.shiftKey ? -1 : 1) || g(T.shiftKey ? "up" : "down")) : /^[qe]$/i.test(T.key) && i(T.key.toLowerCase() === "q" ? -1 : 1) && z()
     }
+    let ku = T => {
+        suppressKey && T.key === suppressKey && (T.preventDefault(), T.stopImmediatePropagation(), suppressKey = "");
+      },
+      kp = T => {
+        suppressKey && (T.key === suppressKey || T.key === "Enter") && (T.preventDefault(), T.stopImmediatePropagation());
+      };
     let y = T => {
         u?.classList.remove("is-focus");
         let z = T.target.closest?.("[data-f]");
@@ -22376,7 +22387,7 @@ void main(){
     let C = () => {
       l = [...navigator.getGamepads()].some(Boolean), l && !c && (c = requestAnimationFrame(A))
     };
-    return window.addEventListener("keydown", b, !0), window.addEventListener("gamepadconnected", C), window.addEventListener("gamepaddisconnected", C), n.addEventListener("focusin", y), n.addEventListener("click", _, !0), window.addEventListener("pointermove", w), window.addEventListener("pointerdown", M, !0), C(), {
+    return window.addEventListener("keydown", b, !0), window.addEventListener("keyup", ku, !0), window.addEventListener("keypress", kp, !0), window.addEventListener("gamepadconnected", C), window.addEventListener("gamepaddisconnected", C), n.addEventListener("focusin", y), n.addEventListener("click", _, !0), window.addEventListener("pointermove", w), window.addEventListener("pointerdown", M, !0), C(), {
       get mode() {
         return o
       },
@@ -22386,7 +22397,7 @@ void main(){
         a = T, P(), u?.classList.remove("is-focus"), u = null, T ? m(z || v()[0]) : document.activeElement?.blur?.()
       },
       destroy() {
-        l = !1, cancelAnimationFrame(c), window.removeEventListener("keydown", b, !0), window.removeEventListener("pointermove", w), window.removeEventListener("pointerdown", M, !0), window.removeEventListener("gamepadconnected", C), window.removeEventListener("gamepaddisconnected", C)
+        l = !1, cancelAnimationFrame(c), window.removeEventListener("keydown", b, !0), window.removeEventListener("keyup", ku, !0), window.removeEventListener("keypress", kp, !0), window.removeEventListener("pointermove", w), window.removeEventListener("pointerdown", M, !0), window.removeEventListener("gamepadconnected", C), window.removeEventListener("gamepaddisconnected", C)
       }
     }
   }
@@ -57692,6 +57703,10 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
             rig.root.visible = !1; mpFreePool.push(rig); mpRemoteCars.delete(id);
           }
         }
+        if (x.mode === "result" && mpResultData && x.mpMode === "race" && mpResultData.mpIsHost !== st.isHost) {
+          mpResultData.mpIsHost = st.isHost;
+          r.setScreen("result", mpResultData);
+        }
       },
       onMapMismatch(roomMap, roomCode) {
         ur.set("map", roomMap);
@@ -58321,17 +58336,21 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
               let pCol = mpGetPaint(rec.meta.paint).srgb;
               mpPeersMini.push({ x: rec.render.pos[0], z: rec.render.pos[2], color: pCol });
               if (x.mode === "drive" && !x.paused) {
-                mpTagVec.set(rec.render.pos[0], rec.render.pos[1] + 2.05, rec.render.pos[2]).project(g.camera);
-                let dist = Math.hypot(rec.render.pos[0] - v.pos[0], rec.render.pos[2] - v.pos[2]);
-                if (mpTagVec.z < 1 && mpTagVec.z > -1 && dist < 260 && Math.abs(mpTagVec.x) < 1.15 && Math.abs(mpTagVec.y) < 1.15) {
-                  let spdKmh = Math.round(Math.abs(rec.render.speed || 0) * 3.6);
-                  mpTagsList.push({
-                    x: (mpTagVec.x * .5 + .5) * sw,
-                    y: (-mpTagVec.y * .5 + .5) * sh,
-                    color: pCol,
-                    text: `${rec.meta.name} • ${spdKmh} km/h`,
-                    opacity: dist < 180 ? 0.92 : Math.max(0.25, 1 - (dist - 180) / 80)
-                  });
+                let ce = g.camera.matrixWorld.elements;
+                let camDot = (rec.render.pos[0] - ce[12]) * (-ce[8]) + (rec.render.pos[1] + 2.05 - ce[13]) * (-ce[9]) + (rec.render.pos[2] - ce[14]) * (-ce[10]);
+                if (camDot > 0.5) {
+                  mpTagVec.set(rec.render.pos[0], rec.render.pos[1] + 2.05, rec.render.pos[2]).project(g.camera);
+                  let dist = Math.hypot(rec.render.pos[0] - v.pos[0], rec.render.pos[2] - v.pos[2]);
+                  if (mpTagVec.z < 1 && mpTagVec.z > -1 && dist < 260 && Math.abs(mpTagVec.x) < 1.15 && Math.abs(mpTagVec.y) < 1.15) {
+                    let spdKmh = Math.round(Math.abs(rec.render.speed || 0) * 3.6);
+                    mpTagsList.push({
+                      x: (mpTagVec.x * .5 + .5) * sw,
+                      y: (-mpTagVec.y * .5 + .5) * sh,
+                      color: pCol,
+                      text: `${rec.meta.name} • ${spdKmh} km/h`,
+                      opacity: dist < 180 ? 0.92 : Math.max(0.25, 1 - (dist - 180) / 80)
+                    });
+                  }
                 }
               }
             }

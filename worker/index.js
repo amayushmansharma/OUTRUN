@@ -288,6 +288,7 @@ export class OutrunRoom extends DurableObject {
       if (this.room.mode !== "race") return;
       const rid = Number(msg.raceId);
       if (rid && rid !== this.room.raceId) return;
+      if (Date.now() < this.room.startAtMs) return;
       const reportedMs = typeof msg.timeMs === "number" && Number.isFinite(msg.timeMs) ? Math.max(1000, msg.timeMs) : Math.max(1000, Date.now() - this.room.startAtMs);
       const serverElapsed = Math.max(1000, Date.now() - this.room.startAtMs);
       // Accept client stopwatch when close to server elapsed clock so finish matches HUD display
