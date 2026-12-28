@@ -352,6 +352,9 @@ export default {
       const stub = env.ROOMS.getByName(code);
       return stub.fetch(request);
     }
-    return env.ASSETS.fetch(request);
+    if (url.pathname.startsWith("/assets/") || /\.[a-z0-9]+$/i.test(url.pathname)) {
+      return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+    }
+    return env.ASSETS.fetch(new URL("/index.html", url));
   }
 };
