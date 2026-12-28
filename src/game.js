@@ -23910,7 +23910,7 @@ void main(){
     }
   }
 
-  function Mb(n) {
+  function mpScreen(n) {
     let mpInfo = n.mp?.() || { status: "offline", roomCode: "", room: null, isHost: false, rttMs: 0, lastError: "" };
     let savedName = n.store.get("mpName") || ("Driver" + String(10 + Math.floor(Math.random() * 89)));
     let codeDraft = (mpInfo.roomCode || new URLSearchParams(location.search).get("room") || "").toUpperCase();
@@ -24293,7 +24293,7 @@ void main(){
       conditions: Ib,
       garage: Ob,
       settings: Nb,
-      multiplayer: Mb,
+      multiplayer: mpScreen,
       pause: Tb,
       result: Fb,
       photo: Db
