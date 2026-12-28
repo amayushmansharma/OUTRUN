@@ -23376,13 +23376,20 @@ void main(){
   }
 
   function $b(n) {
+    let locked = !1;
     return {
       el: at("section.screen.s-title", {
         "aria-label": "Title"
       }, at("div.word", {
         html: cp()
       }), at("p.press", {}, at("span.no-touch", {}, "Press any key"), at("span.for-touch", {}, "Tap to start"))),
-      any: e => e === "Escape" || e === "Tab" ? !1 : (n.emit("start"), n.go("menu"), !0)
+      any: e => {
+        if (locked || e === "Escape" || e === "Tab") return !1;
+        locked = !0;
+        n.emit("start");
+        requestAnimationFrame(() => n.go("menu", { fromTitle: !0 }));
+        return !0;
+      }
     }
   }
 
@@ -23395,25 +23402,28 @@ void main(){
   }
 
   function Eb(n, {
-    focus: t = 0
+    focus: t = 0,
+    fromTitle: ft = !1
   } = {}) {
-    let e = at("p.line"),
+    let openedAt = performance.now(),
+      ready = () => !ft || performance.now() - openedAt > 220,
+      e = at("p.line"),
       i = n.lanterns(),
       hMap = (new URLSearchParams(location.search).get("map") || n.store.get("map") || "forest") === "highway" ? "highway" : "forest",
       s = Sb([
-        [Qs.free.name, () => n.go("conditions", {
+        [Qs.free.name, () => ready() && n.go("conditions", {
           mode: "free"
         }), i.total ? je("{0}. {1} of {2} lanterns found.", je(Qs.free.text), i.found, i.total) : je(Qs.free.text) + "."],
-        [Qs.time.name, () => n.go("routes", {
+        [Qs.time.name, () => ready() && n.go("routes", {
           mode: "time"
         }), je(Qs.time.text) + "."],
-        [Qs.drift.name, () => n.go("routes", {
+        [Qs.drift.name, () => ready() && n.go("routes", {
           mode: "drift"
         }), je(Qs.drift.text) + "."],
-        [hMap === "highway" ? "World: Bayshore Highway" : "World: Komorebi Forest", () => n.emit("switchMap"), hMap === "highway" ? "6-lane coastal expressway & cable-stayed bridge. Select to switch to Forest." : "Japanese cedar forest lanes. Select to switch to the 6-lane Coastal Highway."],
-        ["Online Multiplayer", () => n.go("multiplayer"), "Host a room or join with a code — Free Roam or Race Mode live with friends."],
-        ["Garage", () => n.go("garage"), "Paint and rims for your Hayate."],
-        ["Settings", () => n.go("settings"), "Graphics, camera, sound and controls."]
+        [hMap === "highway" ? "World: Bayshore Highway" : "World: Komorebi Forest", () => ready() && n.emit("switchMap"), hMap === "highway" ? "6-lane coastal expressway & cable-stayed bridge. Select to switch to Forest." : "Japanese cedar forest lanes. Select to switch to the 6-lane Coastal Highway."],
+        ["Online Multiplayer", () => ready() && n.go("multiplayer"), "Host a room or join with a code — Free Roam or Race Mode live with friends."],
+        ["Garage", () => ready() && n.go("garage"), "Paint and rims for your Hayate."],
+        ["Settings", () => ready() && n.go("settings"), "Graphics, camera, sound and controls."]
       ], e);
     return {
       el: at("section.screen.s-menu", {
