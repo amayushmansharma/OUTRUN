@@ -23927,6 +23927,7 @@ void main(){
       value: savedName,
       placeholder: "Your driver name",
       "data-f": !0,
+      "data-mp-key": "name",
       oninput: e => {
         savedName = e.target.value;
         n.store.set("mpName", savedName);
@@ -23939,12 +23940,14 @@ void main(){
       value: codeDraft,
       placeholder: "ABCD",
       "data-f": !0,
+      "data-mp-key": "code",
       oninput: e => {
         codeDraft = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
         e.target.value = codeDraft;
       },
       onkeydown: e => {
-        if (e.key === "Enter" && codeDraft.length >= 2) n.emit("mpJoin", { code: codeDraft, name: savedName });
+        let codeVal = (codeInput.value || codeDraft).trim().toUpperCase();
+        if (e.key === "Enter" && codeVal.length >= 2) n.emit("mpJoin", { code: codeVal, name: savedName });
       }
     });
 
@@ -23956,9 +23959,14 @@ void main(){
     let condWrap = at("div.mp-block");
     let launchWrap = at("div.mp-row");
 
-    let mkBtn = (label, fn, extra = "") => at("button.mp-pill-btn" + extra, { type: "button", "data-f": !0, onclick: fn }, label);
+    let mkBtn = (label, fn, extra = "", key = "") => at("button.mp-pill-btn" + extra, {
+      type: "button",
+      "data-f": !0,
+      ...(key ? { "data-mp-key": key } : {}),
+      onclick: fn
+    }, label);
 
-    function render() {
+    function renderBody() {
       mpInfo = n.mp?.() || { status: "offline", roomCode: "", room: null, isHost: false, rttMs: 0, lastError: "" };
       let connected = mpInfo.status === "connected" && mpInfo.room;
       let connecting = mpInfo.status === "connecting";
@@ -23966,10 +23974,10 @@ void main(){
 
       if (!connected) {
         subEl.textContent = connecting ? `Connecting to room ${mpInfo.roomCode}...` : "Create a room or join with a code. Host chooses Free Roam or Race Mode.";
-        let hostBtn = mkBtn("Host Room", () => n.emit("mpJoin", { code: randomRoomCode(), name: savedName }), ".is-primary");
-        let quickBtn = mkBtn("Quick Match", () => n.emit("mpJoin", { code: "OPEN", name: savedName }));
-        let joinBtn = mkBtn("Join Code", () => n.emit("mpJoin", { code: codeDraft || codeInput.value, name: savedName }));
-        let cancelBtn = connecting ? mkBtn("Cancel", () => n.emit("mpLeave")) : null;
+        let hostBtn = mkBtn("Host Room", () => n.emit("mpJoin", { code: randomRoomCode(), name: savedName }), ".is-primary", "host");
+        let quickBtn = mkBtn("Quick Match", () => n.emit("mpJoin", { code: "OPEN", name: savedName }), "", "quick");
+        let joinBtn = mkBtn("Join Code", () => n.emit("mpJoin", { code: codeInput.value || codeDraft, name: savedName }), "", "join");
+        let cancelBtn = connecting ? mkBtn("Cancel", () => n.emit("mpLeave"), "", "cancel") : null;
 
         leftCol.replaceChildren(
           at("div.mp-block", {}, at("span.mp-label", {}, "Driver Name"), nameInput),
@@ -24001,8 +24009,8 @@ void main(){
         u.searchParams.set("map", r.map || "highway");
         u.searchParams.set("room", mpInfo.roomCode);
         navigator.clipboard?.writeText(u.toString()).then(() => n.emit("mpToast", { text: "Invite link copied!" }), () => n.emit("mpToast", { text: `Share code: ${mpInfo.roomCode}` }));
-      });
-      let leaveBtn = mkBtn("Leave Room", () => n.emit("mpLeave"));
+      }, "", "share");
+      let leaveBtn = mkBtn("Leave Room", () => n.emit("mpLeave"), "", "leave");
       roomHeader.replaceChildren(
         at("span.mp-label", {}, `Room • Ping ${mpInfo.rttMs || 0} ms`),
         at("div.mp-row", {}, at("span.mp-code-badge", {}, mpInfo.roomCode), shareBtn, leaveBtn)
@@ -24024,7 +24032,7 @@ void main(){
           ["free", "Free Roam"],
           ["race", "Race Mode"]
         ].map(([id, label]) => {
-          let b = mkBtn(label, () => n.emit("mpHostConfig", { mode: id }));
+          let b = mkBtn(label, () => n.emit("mpHostConfig", { mode: id }), "", `mode-${id}`);
           b.setAttribute("aria-checked", r.mode === id);
           return b;
         });
@@ -24033,7 +24041,7 @@ void main(){
           ["highway", "Bayshore Highway"],
           ["forest", "Komorebi Forest"]
         ].map(([id, label]) => {
-          let b = mkBtn(label, () => n.emit("mpHostConfig", { map: id }));
+          let b = mkBtn(label, () => n.emit("mpHostConfig", { map: id }), "", `map-${id}`);
           b.setAttribute("aria-checked", r.map === id);
           return b;
         });
@@ -24046,7 +24054,7 @@ void main(){
         );
 
         let routeBtns = routes.map(rt => {
-          let b = mkBtn(rt.name, () => n.emit("mpHostConfig", { route: rt.id, mode: "race" }));
+          let b = mkBtn(rt.name, () => n.emit("mpHostConfig", { route: rt.id, mode: "race" }), "", `route-${rt.id}`);
           b.setAttribute("aria-checked", activeRoute?.id === rt.id);
           return b;
         });
@@ -24057,7 +24065,7 @@ void main(){
         );
 
         let condBtns = L0.map(c => {
-          let b = mkBtn(c.name, () => n.emit("mpHostConfig", { cond: c.id }));
+          let b = mkBtn(c.name, () => n.emit("mpHostConfig", { cond: c.id }), "", `cond-${c.id}`);
           b.setAttribute("aria-checked", r.cond === c.id);
           return b;
         });
@@ -24072,13 +24080,13 @@ void main(){
           map: r.map,
           route: activeRoute?.id || r.route,
           cond: r.cond
-        }), ".is-primary");
-        let resumeBtn = n.isDriving?.() ? mkBtn("Back to Drive", () => n.emit("resume")) : null;
+        }), ".is-primary", "start");
+        let resumeBtn = n.isDriving?.() ? mkBtn("Back to Drive", () => n.emit("resume"), "", "resume") : null;
         launchWrap.replaceChildren(goBtn, resumeBtn);
         rightCol.replaceChildren(configWrap, routeWrap, condWrap, launchWrap);
       } else {
         let resumeBtn = (r.phase === "roam" || r.phase === "racing" || r.phase === "countdown")
-          ? mkBtn(r.phase === "roam" ? "Join Free Roam" : "Join Race", () => n.emit("mpJoinActive"), ".is-primary")
+          ? mkBtn(r.phase === "roam" ? "Join Free Roam" : "Join Race", () => n.emit("mpJoinActive"), ".is-primary", "joinActive")
           : null;
         rightCol.replaceChildren(
           at("div.mp-block", {},
@@ -24089,6 +24097,23 @@ void main(){
           ),
           resumeBtn ? at("div.mp-row", {}, resumeBtn) : null
         );
+      }
+    }
+
+    function render() {
+      let act = document.activeElement;
+      let activeKey = wrap.contains(act) ? act?.dataset?.mpKey : "";
+      let selStart = (activeKey === "name" || activeKey === "code") ? act.selectionStart : null;
+      let selEnd = (activeKey === "name" || activeKey === "code") ? act.selectionEnd : null;
+      renderBody();
+      if (activeKey) {
+        let nextEl = wrap.querySelector(`[data-mp-key="${activeKey}"]`);
+        if (nextEl && nextEl.offsetParent !== null && document.activeElement !== nextEl) {
+          nextEl.focus({ preventScroll: !0 });
+          if (selStart != null && typeof nextEl.setSelectionRange === "function") {
+            try { nextEl.setSelectionRange(selStart, selEnd ?? selStart); } catch {}
+          }
+        }
       }
     }
 
@@ -24359,6 +24384,7 @@ void main(){
       }),
       mpTags = at("div.mp-tags"),
       mpGetter = () => null,
+      drivingGetter = () => !!x,
       R = {
         store: s,
         emit: _,
@@ -24369,7 +24395,7 @@ void main(){
         input: () => I.mode,
         info: () => y,
         mp: () => mpGetter(),
-        isDriving: () => !!x,
+        isDriving: () => drivingGetter(),
         nextLantern: () => z.nearestLantern(),
         lanterns: () => ({
           found: v.lanterns.filter(B => B.found).length,
@@ -24456,23 +24482,29 @@ void main(){
         return g
       },
       settings: f,
-      setMultiplayer(fn) {
+      setMultiplayer(fn, drivingFn) {
         mpGetter = fn;
+        if (drivingFn) drivingGetter = drivingFn;
       },
       syncMultiplayer() {
         g === "multiplayer" && m?.sync?.();
       },
       updateMultiplayerOverlay({ room, selfId, rows, tags }) {
-        if (room && x) {
-          let htmlRows = [`<div class="mp-hud-room">ROOM ${room.mode === "race" ? "RACE" : "ROAM"} • ${rows.length} LIVE</div>`];
-          for (let rw of rows) {
-            htmlRows.push(`<div class="mp-hud-row${rw.isMe ? " is-me" : ""}"><span>${rw.rank}. ${rw.label}</span><span>${rw.metric}</span></div>`);
+        if (room && x && drivingGetter() && !m) {
+          let sKey = `${room.mode}|${rows.map(rw => `${rw.id}:${rw.isMe ? 1 : 0}:${rw.rank}:${rw.label}:${rw.metric}`).join(";")}`;
+          if (z.mpHud._last !== sKey) {
+            z.mpHud._last = sKey;
+            z.mpHud.replaceChildren(
+              at("div.mp-hud-room", {}, `ROOM ${room.mode === "race" ? "RACE" : "ROAM"} • ${rows.length} LIVE`),
+              ...rows.map(rw => at("div.mp-hud-row" + (rw.isMe ? ".is-me" : ""), {},
+                at("span", {}, `${rw.rank}. ${rw.label}`),
+                at("span", {}, rw.metric)
+              ))
+            );
           }
-          let sHtml = htmlRows.join("");
-          z.mpHud._last !== sHtml && (z.mpHud._last = sHtml, z.mpHud.innerHTML = sHtml);
         } else if (z.mpHud._last) {
           z.mpHud._last = "";
-          z.mpHud.innerHTML = "";
+          z.mpHud.replaceChildren();
         }
         if (tags && tags.length && x && !m) {
           while (mpTags.children.length < tags.length) {
@@ -55917,7 +55949,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         v += ($ - v) * .35, p += (E - p) * .08, h && h.quaternion.setFromAxisAngle(h.userData.axis, v), d && c.visible && (m = !m) && d.update({
           steer: v,
           look: p
-        }), s.updateMatrixWorld(!0), this.settlePrevious(), opts.remote ? (i.uBrake.value = M.braking ? 1 : 0, i.uLights.value = M.lights ?? 1) : this.publish(M)
+        }), s.updateMatrixWorld(!0), this.settlePrevious(), opts.remote ? (i.uBrake.value += ((M.braking ? 1 : 0) - i.uBrake.value) * .25, i.uLights.value = M.lights ?? 1) : this.publish(M)
       },
       publish(M) {
         Ot.uCarInv.value.copy(s.matrixWorld).invert(), Ot.uCarOn.value = 1, w.forEach((S, A) => Ot.uHeadPos.value[A].copy(S).applyMatrix4(s.matrixWorld)), Ot.uHeadDir.value.set(0, -.09, 1).normalize().transformDirection(s.matrixWorld), Ot.uBrakePos.value.set(0, .55, -2.5).applyMatrix4(s.matrixWorld);
@@ -57680,7 +57712,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         mpLaunchRoomSession(room, isLateJoin);
       }
     });
-    r.setMultiplayer(() => mp.state);
+    r.setMultiplayer(() => mp.state, () => x.mode === "drive");
 
     function mpLaunchRoomSession(room, isLateJoin = false) {
       if (!room) return;
@@ -57708,7 +57740,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
           let rem = (room.startAtMs - mp.serverNowMs()) / 1000;
           if (!isLateJoin && rem > 0.05) {
             x.countdown = rem;
-            x.lastCount = Math.ceil(rem) + 1;
+            x.lastCount = Math.max(4, Math.ceil(rem));
           } else {
             x.countdown = null;
             x.race.start();
@@ -57720,6 +57752,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         r.showHud(x.kind, { route: isRace ? room.route : undefined });
         b.enable(!0); x.rev = 0;
         x.music("drive");
+        mp.sendPose(v, 0, true);
       });
     }
 
@@ -57920,7 +57953,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
 
     function O(K = "menu") {
       return E(async () => {
-        x.mode = "menu", x.countdown = null, x.rev = 0, x.race = null, x.kind = null, x.photo = null, x.paused = !1, t.gates?.hide(), i && (i.root.visible = !1), n.post.settings.dof = null, n.post.settings.exposure = 1, U(K), b.enable(!1), s.oneShot("uiBack"), x.music("menu")
+        x.mode = "menu", x.countdown = null, x.rev = 0, x.race = null, x.kind = null, x.mpMode = null, mpResultData = null, mpReleaseCars(), x.photo = null, x.paused = !1, t.gates?.hide(), i && (i.root.visible = !1), n.post.settings.dof = null, n.post.settings.exposure = 1, U(K), b.enable(!1), s.oneShot("uiBack"), x.music("menu")
       })
     }
     let N = {
@@ -57971,6 +58004,14 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         fov: 44,
         shift: -1.15,
         auto: .02
+      },
+      multiplayer: {
+        yaw: 1.05,
+        pitch: .14,
+        dist: 6.4,
+        fov: 44,
+        shift: -1.1,
+        auto: .018
       }
     };
 
@@ -58059,11 +58100,11 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
           u2.searchParams.set("map", nextMap);
           location.assign(u2.toString())
         })
-      })() : K === "screen" ? x.mode === "menu" ? (x.want = lt.name, lt.name === "title" ? E(B) : x.bridge || D(lt.name, !0)) : lt.name === "garage" && D("garage") : K === "play" ? C(lt) : K === "pause" ? k() : K === "resume" ? L() : K === "restart" ? C({
+      })() : K === "screen" ? x.mode === "menu" ? (x.want = lt.name, lt.name === "title" ? E(B) : x.bridge || D(lt.name, !0)) : lt.name === "garage" && D("garage") : K === "play" ? C(lt) : K === "pause" ? k() : K === "resume" ? L() : K === "restart" ? (x.mpMode ? (mp.active && mp.state.isHost && x.mpMode === "race" ? mp.startSession({ mode: "race", map: mpCurrentMap, route: x.race?.route.id, cond: x.cond }) : (L(), I())) : C({
         mode: x.kind,
         route: x.race?.route.id,
         conditions: x.cond
-      }) : K === "reset" ? (L(), I()) : K === "quit" ? O(lt.to) : K === "settings" ? Jt() : K === "garage" ? At(lt) : K === "conditions" ? x.cond !== lt.id && S(lt.id) : K === "photo" ? lt.open === !0 ? Z() : lt.open === !1 ? (x.photo = null, Object.assign(g.orbit, {
+      })) : K === "reset" ? (L(), I()) : K === "quit" ? O(lt.to) : K === "settings" ? Jt() : K === "garage" ? At(lt) : K === "conditions" ? x.cond !== lt.id && S(lt.id) : K === "photo" ? lt.open === !0 ? Z() : lt.open === !1 ? (x.photo = null, Object.assign(g.orbit, {
         roll: 0,
         fov: 44
       }), n.post.settings.dof = null, n.post.settings.exposure = 1, r.setScreen("pause", {
@@ -58121,7 +58162,12 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         });
         return !0;
       }
-      if (K === "mpLeave") { mp.disconnect(); mpReleaseCars(); x.mpMode = null; return !0; }
+      if (K === "mpLeave") {
+        mp.disconnect(); mpReleaseCars(); x.mpMode = null; mpResultData = null;
+        let uClean = new URL(location.href);
+        if (uClean.searchParams.has("room")) { uClean.searchParams.delete("room"); history.replaceState(null, "", uClean.toString()); }
+        return !0;
+      }
       if (K === "mpProfile") { mp.updateProfile(lt); return !0; }
       if (K === "mpHostConfig") { mp.setHostConfig(lt); return !0; }
       if (K === "mpStartSession") { mp.startSession(lt); return !0; }

@@ -52,7 +52,7 @@ export function randomRoomCode() {
   return out;
 }
 
-export function buildWsUrl(roomCode, { name, paint, rim, map }) {
+export function buildWsUrl(roomCode, { name, paint, rim, map } = {}) {
   const q = new URLSearchParams({
     name: String(name || "Driver").slice(0, 18),
     paint: String(paint || "indigo"),
@@ -61,10 +61,10 @@ export function buildWsUrl(roomCode, { name, paint, rim, map }) {
   });
   const params = new URLSearchParams(location.search);
   const custom = params.get("ws");
-  const isLocalVite = (location.hostname === "localhost" || location.hostname === "127.0.0.1") && location.port === "5173";
+  const isLocalDev = (location.hostname === "localhost" || location.hostname === "127.0.0.1") && location.port !== "8787";
   const base = custom
     ? custom.replace(/\/$/, "")
-    : isLocalVite
+    : isLocalDev
       ? "wss://outrun.homeric.workers.dev"
       : `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`;
   return `${base}/ws/room/${encodeURIComponent(roomCode.toUpperCase())}?${q.toString()}`;
@@ -94,7 +94,7 @@ export function createMultiplayerManager({
   const pingSamples = [];
 
   const peers = new Map(); // id -> { meta, snaps: [], renderState }
-  let lastSendAt = 0;
+  let lastSendAt = -SEND_IDLE_MS;
   let lastMoving = false;
 
   function makeRenderState() {
@@ -255,9 +255,9 @@ export function createMultiplayerManager({
           onMapMismatch(room.map, roomCode);
           return;
         }
-        // Late-joiner automatically enters active Free Roam session if host already started roaming
-        if (room?.phase === "roam") {
-          onSessionStart(room, true);
+        // Late-joiner automatically enters active Free Roam or an upcoming Race countdown
+        if (room?.phase === "roam" || room?.phase === "countdown") {
+          onSessionStart(room, room.phase === "roam");
         }
         return;
       }
@@ -397,12 +397,12 @@ export function createMultiplayerManager({
     emitState();
   }
 
-  function sendPose(v, progress = 0) {
+  function sendPose(v, progress = 0, force = false) {
     if (status !== "connected" || !ws || ws.readyState !== 1 || !v) return;
     const now = performance.now();
     const moving = Math.abs(v.speed || 0) > 0.25 || !!v.nitroActive || !!v.braking;
     const minInterval = (moving || lastMoving) ? SEND_MOVE_MS : SEND_IDLE_MS;
-    if (now - lastSendAt < minInterval) return;
+    if (!force && now - lastSendAt < minInterval) return;
     lastSendAt = now;
     lastMoving = moving;
 
