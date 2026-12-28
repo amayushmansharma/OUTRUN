@@ -1,4 +1,5 @@
 import { buildHighwayWorld } from "./highway.js";
+import { createMultiplayerManager, randomRoomCode, gridStartPose } from "./multiplayer.js";
 (() => {
   var Ox = Uint8Array.fromBase64 || (() => {
     for (var n = new Uint8Array(128), t = 0; t < 64; t++) n[t < 26 ? t + 65 : t < 52 ? t + 71 : t < 62 ? t - 4 : t * 4 - 205] = t;
@@ -21588,6 +21589,56 @@ void main(){
 @media (prefers-reduced-motion: reduce) {
   .ui *, .ui *::before, .ui *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* Multiplayer lobby, HUD scoreboard, and 3D floating nametags */
+.s-multi { background: radial-gradient(48rem 16rem at 100% 100%, var(--fade)), linear-gradient(90deg, rgba(var(--ink), .92), rgba(var(--ink), .82) 52rem, rgba(var(--ink), .35) 90rem, rgba(var(--ink), 0)); }
+.screen :is(button, input, [data-f]) { pointer-events: auto; }
+.mp-wrap { position: absolute; left: var(--edge); right: var(--edge); top: 12.5rem; bottom: calc(var(--bottom) + 3.5rem); display: grid; grid-template-columns: minmax(22rem, 34rem) minmax(20rem, 30rem); gap: 4rem; align-content: start; overflow-y: auto; }
+.mp-col { display: flex; flex-direction: column; gap: 1.5rem; }
+.mp-block { display: flex; flex-direction: column; gap: .75rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--hair); }
+.mp-label { font-size: .95rem; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.mp-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.mp-input {
+  width: 100%; max-width: 18rem; padding: .6rem .85rem;
+  font: inherit; font-size: 1.25rem; font-weight: 350; color: var(--paper);
+  background: rgba(243, 242, 236, .06); border: 1px solid var(--hair); border-radius: .3rem;
+  -webkit-user-select: text; user-select: text; outline: none; transition: border-color .14s;
+}
+.mp-input:focus { border-color: var(--shu); background: rgba(243, 242, 236, .1); }
+.mp-input.is-code { max-width: 10rem; letter-spacing: .22em; text-transform: uppercase; font-weight: 400; }
+.mp-pill-btn {
+  position: relative; padding: .5rem 1.05rem; font-size: 1.05rem; font-weight: 350; color: var(--soft);
+  border: 1px solid var(--hair); border-radius: .25rem; transition: color .14s, border-color .14s, background .14s;
+}
+.mp-pill-btn:hover, .mp-pill-btn.is-focus { color: var(--paper); border-color: var(--shu); }
+.mp-pill-btn[aria-checked=true] { color: var(--paper); border-color: var(--paper); background: rgba(243, 242, 236, .1); }
+.mp-pill-btn.is-primary { color: var(--paper); background: rgba(255, 61, 46, .22); border-color: var(--shu); }
+.mp-pill-btn.is-primary:hover, .mp-pill-btn.is-primary.is-focus { background: rgba(255, 61, 46, .38); }
+.mp-code-badge { font-size: 2.25rem; font-weight: 300; letter-spacing: .18em; color: var(--paper); }
+.mp-roster { display: flex; flex-direction: column; gap: .55rem; }
+.mp-peer { display: flex; align-items: center; gap: .75rem; font-size: 1.15rem; padding: .35rem 0; border-bottom: 1px solid rgba(243, 242, 236, .08); }
+.mp-swatch { width: .75rem; height: .75rem; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(243, 242, 236, .4); }
+.mp-badge { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; padding: .15rem .45rem; border: 1px solid var(--shu); color: var(--shu); border-radius: .2rem; }
+.mp-err { color: var(--shu); font-size: 1.05rem; min-height: 1.4em; }
+
+.mp-hud { position: fixed; right: var(--m); top: 2.25rem; display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; pointer-events: none; text-shadow: 0 1px 10px rgba(var(--ink), .85); }
+.mp-hud:empty { display: none; }
+.mp-hud-room { font-size: .85rem; letter-spacing: .14em; color: var(--soft); }
+.mp-hud-row { display: flex; align-items: center; gap: .6rem; font-size: 1rem; color: var(--paper); }
+.mp-hud-row.is-me { color: var(--shu); font-weight: 400; }
+
+.mp-tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+.ui:not(.is-driving) .mp-tags { display: none; }
+.mp-tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45rem; padding: .2rem .55rem; background: rgba(var(--ink), .62); border: 1px solid rgba(243, 242, 236, .22); border-radius: .25rem; font-size: .85rem; white-space: nowrap; color: var(--paper); will-change: transform, opacity; }
+.mp-tag .mp-swatch { width: .55rem; height: .55rem; }
+
+.mp-results { margin-top: 1.25rem; width: 100%; max-width: 34rem; border-collapse: collapse; font-size: 1.125rem; }
+.mp-results th, .mp-results td { padding: .45rem 0; border-bottom: 1px solid var(--hair); text-align: left; }
+.mp-results td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px), (max-height: 580px) {
+  .mp-wrap { grid-template-columns: 1fr; top: 8rem; gap: 1.5rem; }
+  [data-input=touch] .mp-hud { top: auto; bottom: 10.5rem; right: 1.25rem; }
+}
 `;
   var W3 = {
     "Indigo Blue": "Indigoblau",
@@ -22235,6 +22286,10 @@ void main(){
 
     function b(T) {
       if (T.ctrlKey || T.metaKey || T.altKey || S8.test(T.key)) return;
+      if (/^(INPUT|TEXTAREA)$/.test(T.target?.tagName)) {
+        if (T.key === "Escape") { T.target.blur(); T.preventDefault(); T.stopImmediatePropagation(); }
+        return;
+      }
       if (!f()) {
         (T.key === "Escape" || T.key === "p" || T.key === "P") && !T.repeat && e() && (T.preventDefault(), T.stopImmediatePropagation());
         return
@@ -22564,10 +22619,10 @@ void main(){
       redraw() {
         d = 1e9
       },
-      update(y, w, _, M, $) {
+      update(y, w, _, M, $, peers) {
         if (!l) return;
         let E = .6 - .2 * M;
-        if (Math.abs(y - d) + Math.abs(w - p) < .12 && Math.abs(_ - v) < .003 && $ === m && Math.abs(E - g) < .002) return;
+        if (!peers?.length && Math.abs(y - d) + Math.abs(w - p) < .12 && Math.abs(_ - v) < .003 && $ === m && Math.abs(E - g) < .002) return;
         d = y, p = w, v = _, m = $, g = E;
         let S = E * t,
           A = a * 1.24;
@@ -22585,6 +22640,15 @@ void main(){
           }
         if (i.fillStyle = "#f3f2ec", !f)
           for (let z of h.lanterns) z.found && (i.beginPath(), i.arc(z.x + y, z.y + w, 2.2 * T, 0, 6.2832), i.fill());
+        for (let pr of peers || []) {
+          i.fillStyle = pr.color || "#ff3d2e";
+          i.beginPath();
+          i.arc(y - pr.x, w - pr.z, 3.6 * T, 0, 6.2832);
+          i.fill();
+          i.strokeStyle = "#f3f2ec";
+          i.lineWidth = 1.2 * T;
+          i.stroke();
+        }
         i.setTransform(1, 0, 0, 1, 0, 0), i.globalCompositeOperation = "destination-in", i.drawImage(o, 0, 0), i.globalCompositeOperation = "source-over", i.setTransform(P / E, C / E, -C / E, P / E, a, a), i.fillRect(-1, -a / t, 2, 7)
       }
     }
@@ -22709,7 +22773,8 @@ void main(){
       A = at("p.wrong", {}, Ci(us.turn), at("span", {}, "Wrong way")),
       P = hb(184),
       C = ub(n, e),
-      T = at("div.hud", {}, at("i.shade"), P.el, u, g, E, S, A, C.el),
+      mpHud = at("div.mp-hud", { "aria-hidden": "true" }),
+      T = at("div.hud", {}, at("i.shade"), P.el, u, g, E, S, A, mpHud, C.el),
       z = null,
       k = null,
       L = 0,
@@ -22752,6 +22817,7 @@ void main(){
     return window.addEventListener("resize", Vt), It(), {
       el: T,
       minimap: P,
+      mpHud,
       setMap(Y) {
         k = Y, P.setMap(Y)
       },
@@ -22782,7 +22848,7 @@ void main(){
         let J = Math.round(No(Y.rpm / q, 0, 1) * 400) / 4;
         J !== st && (st = J, l.style.transform = `translateX(${J-100}%)`, a.style.transform = `translateX(${100-J}%)`);
         let _t = J >= F * 100 - 2;
-        if (_t !== O && (O = _t, c.classList.toggle("is-hot", O)), ni.style.transform = `scaleX(${No(Y.nitro ?? 1, 0, 1).toFixed(3)})`, nw.classList.toggle("is-on", !!Y.nitroActive), Wt = Y.x, K = Y.z, $t && P.update(Y.x, Y.z, Y.heading, No(Math.abs(Y.speed) / 60, 0, 1), Y.checkpoint || 0), z === "time" && yt) {
+        if (_t !== O && (O = _t, c.classList.toggle("is-hot", O)), ni.style.transform = `scaleX(${No(Y.nitro ?? 1, 0, 1).toFixed(3)})`, nw.classList.toggle("is-on", !!Y.nitroActive), Wt = Y.x, K = Y.z, $t && P.update(Y.x, Y.z, Y.heading, No(Math.abs(Y.speed) / 60, 0, 1), Y.checkpoint || 0, Y.mpPeers), z === "time" && yt) {
           let G = Math.max(0, Math.floor((Y.time || 0) * 100));
           G !== N && (N = G, h.data = yr(G / 100));
           let j = Y.delta != null;
@@ -23333,7 +23399,8 @@ void main(){
         [Qs.drift.name, () => n.go("routes", {
           mode: "drift"
         }), je(Qs.drift.text) + "."],
-        [hMap === "highway" ? "World: Bayshore Highway" : "World: Komorebi Forest", () => n.emit("switchMap"), hMap === "highway" ? "4-lane coastal expressway & cable-stayed bridge. Select to switch to Forest." : "Japanese cedar forest lanes. Select to switch to the 4-lane Coastal Highway."],
+        [hMap === "highway" ? "World: Bayshore Highway" : "World: Komorebi Forest", () => n.emit("switchMap"), hMap === "highway" ? "6-lane coastal expressway & cable-stayed bridge. Select to switch to Forest." : "Japanese cedar forest lanes. Select to switch to the 6-lane Coastal Highway."],
+        ["Online Multiplayer", () => n.go("multiplayer"), "Host a room or join with a code — Free Roam or Race Mode live with friends."],
         ["Garage", () => n.go("garage"), "Paint and rims for your Hayate."],
         ["Settings", () => n.go("settings"), "Graphics, camera, sound and controls."]
       ], e);
@@ -23352,35 +23419,45 @@ void main(){
     mode: t = "free",
     name: e = ""
   } = {}) {
-    let i = [
-        ["Resume", () => n.emit("resume")], t === "free" ? ["Weather and light", () => n.go("conditions", {
+    let mp = n.mp?.(),
+      inMp = !!(mp && mp.status === "connected" && mp.room),
+      i = [
+        ["Resume", () => n.emit("resume")],
+        !inMp && (t === "free" ? ["Weather and light", () => n.go("conditions", {
           mode: t,
           from: "pause"
-        })] : ["Restart", () => n.send("restart")],
+        })] : ["Restart", () => n.send("restart")]),
         ["Back to the lane", () => n.emit("reset")],
-        ["Photo mode", () => n.emit("photo", {
+        inMp && [mp.isHost ? "Switch Mode / Race Setup" : "Room Lobby", () => n.go("multiplayer")],
+        inMp && ["Leave Multiplayer", () => {
+          n.emit("mpLeave");
+          n.emit("quit", { to: "menu" });
+          n.go("menu");
+        }],
+        !inMp && ["Photo mode", () => n.emit("photo", {
           open: !0
         })],
         ["Settings", () => n.go("settings", {
           from: "pause"
-        })], t !== "free" && ["Other route", () => {
+        })],
+        !inMp && t !== "free" && ["Other route", () => {
           n.emit("quit", {
             to: "routes"
           }), n.go("routes", {
             mode: t
           })
         }],
-        ["To the main menu", () => {
+        !inMp && ["To the main menu", () => {
           n.emit("quit", {
             to: "menu"
           }), n.go("menu")
         }]
       ].filter(Boolean),
-      s = t === "free" && n.nextLantern()?.hint;
+      s = !inMp && t === "free" && n.nextLantern()?.hint;
     return {
       el: at("section.screen.s-pause", {
         "aria-label": "Pause"
-      }, at("header", {}, at("h1", {}, "Pause"), at("p.sub", {}, e || Qs[t].name), s && at("p.hint-line", {}, je("Next lantern: {0}", je(s)))), at("div.foot", {}, Sb(i)), Mr(["ok", "Select"], ["back", "Resume"])),
+      }, at("header", {}, at("h1", {}, "Pause"), at("p.sub", {}, inMp ? `Room ${mp.roomCode} • ${mp.room.players.length} online` : (e || Qs[t].name)), s && at("p.hint-line", {}, je("Next lantern: {0}", je(s)))), at("div.foot", {}, Sb(i)), Mr(["ok", "Select"], ["back", "Resume"])),
       back: () => n.emit("resume")
     }
   }
@@ -23707,7 +23784,7 @@ void main(){
       }), at("h1", {}, H2.name), at("dl.facts", {}, H2.specs.map(([a, o]) => at("div", {}, at("dt", {}, a), at("dd", {}, o))))), at("div.shelves", {}, i, s), Mr(["change", "Colour"], ["back", "Done"])),
       first: i.querySelector("[aria-checked=true]"),
       back: () => n.go("menu", {
-        focus: 3
+        focus: 5
       })
     }
   }
@@ -23828,9 +23905,204 @@ void main(){
         preventScroll: !0
       }), !0),
       back: () => t === "pause" ? n.go("pause") : n.go("menu", {
-        focus: 4
+        focus: 6
       })
     }
+  }
+
+  function Mb(n) {
+    let mpInfo = n.mp?.() || { status: "offline", roomCode: "", room: null, isHost: false, rttMs: 0, lastError: "" };
+    let savedName = n.store.get("mpName") || ("Driver" + String(10 + Math.floor(Math.random() * 89)));
+    let codeDraft = (mpInfo.roomCode || new URLSearchParams(location.search).get("room") || "").toUpperCase();
+    let paintHex = id => (C0.find(c => c.id === id) || C0[0]).srgb;
+
+    let subEl = at("p.sub", {}, "Create a room or join with a code. Host chooses Free Roam or Race Mode.");
+    let leftCol = at("div.mp-col");
+    let rightCol = at("div.mp-col");
+    let wrap = at("div.mp-wrap", {}, leftCol, rightCol);
+
+    let nameInput = at("input.mp-input", {
+      type: "text",
+      maxlength: "18",
+      value: savedName,
+      placeholder: "Your driver name",
+      "data-f": !0,
+      oninput: e => {
+        savedName = e.target.value;
+        n.store.set("mpName", savedName);
+        if (mpInfo.status === "connected") n.emit("mpProfile", { name: savedName });
+      }
+    });
+    let codeInput = at("input.mp-input.is-code", {
+      type: "text",
+      maxlength: "12",
+      value: codeDraft,
+      placeholder: "ABCD",
+      "data-f": !0,
+      oninput: e => {
+        codeDraft = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        e.target.value = codeDraft;
+      },
+      onkeydown: e => {
+        if (e.key === "Enter" && codeDraft.length >= 2) n.emit("mpJoin", { code: codeDraft, name: savedName });
+      }
+    });
+
+    let errEl = at("p.mp-err");
+    let rosterWrap = at("div.mp-roster");
+    let roomHeader = at("div.mp-block");
+    let configWrap = at("div.mp-block");
+    let routeWrap = at("div.mp-block");
+    let condWrap = at("div.mp-block");
+    let launchWrap = at("div.mp-row");
+
+    let mkBtn = (label, fn, extra = "") => at("button.mp-pill-btn" + extra, { type: "button", "data-f": !0, onclick: fn }, label);
+
+    function render() {
+      mpInfo = n.mp?.() || { status: "offline", roomCode: "", room: null, isHost: false, rttMs: 0, lastError: "" };
+      let connected = mpInfo.status === "connected" && mpInfo.room;
+      let connecting = mpInfo.status === "connecting";
+      errEl.textContent = mpInfo.lastError || "";
+
+      if (!connected) {
+        subEl.textContent = connecting ? `Connecting to room ${mpInfo.roomCode}...` : "Create a room or join with a code. Host chooses Free Roam or Race Mode.";
+        let hostBtn = mkBtn("Host Room", () => n.emit("mpJoin", { code: randomRoomCode(), name: savedName }), ".is-primary");
+        let quickBtn = mkBtn("Quick Match", () => n.emit("mpJoin", { code: "OPEN", name: savedName }));
+        let joinBtn = mkBtn("Join Code", () => n.emit("mpJoin", { code: codeDraft || codeInput.value, name: savedName }));
+        let cancelBtn = connecting ? mkBtn("Cancel", () => n.emit("mpLeave")) : null;
+
+        leftCol.replaceChildren(
+          at("div.mp-block", {}, at("span.mp-label", {}, "Driver Name"), nameInput),
+          at("div.mp-block", {}, at("span.mp-label", {}, "Start New Session"), at("div.mp-row", {}, hostBtn, quickBtn)),
+          at("div.mp-block", {}, at("span.mp-label", {}, "Join With Code"), at("div.mp-row", {}, codeInput, joinBtn, cancelBtn)),
+          errEl
+        );
+        rightCol.replaceChildren(
+          at("div.mp-block", {},
+            at("span.mp-label", {}, "How It Works"),
+            at("p.line", { style: "margin-top:0" }, "1. Host creates a room and copies the invite link."),
+            at("p.line", { style: "margin-top:0" }, "2. Host chooses Free Roam (cruise together) or Race Mode (synced grid & countdown)."),
+            at("p.line", { style: "margin-top:0" }, "3. Switch between Free Roam and Race Mode anytime from the room.")
+          )
+        );
+        return;
+      }
+
+      let r = mpInfo.room;
+      let isHost = mpInfo.isHost;
+      let routes = n.map()?.routes || [];
+      let activeRoute = routes.find(rt => rt.id === r.route) || routes[0];
+      subEl.textContent = isHost
+        ? `You are Host (${r.players.length}/8 drivers). Choose Free Roam or Race Mode.`
+        : `Connected (${r.players.length}/8 drivers). Waiting for Host (${r.players.find(p => p.id === r.hostId)?.name || "Host"}).`;
+
+      let shareBtn = mkBtn("Copy Invite Link", () => {
+        let u = new URL(location.href);
+        u.searchParams.set("map", r.map || "highway");
+        u.searchParams.set("room", mpInfo.roomCode);
+        navigator.clipboard?.writeText(u.toString()).then(() => n.emit("mpToast", { text: "Invite link copied!" }), () => n.emit("mpToast", { text: `Share code: ${mpInfo.roomCode}` }));
+      });
+      let leaveBtn = mkBtn("Leave Room", () => n.emit("mpLeave"));
+      roomHeader.replaceChildren(
+        at("span.mp-label", {}, `Room • Ping ${mpInfo.rttMs || 0} ms`),
+        at("div.mp-row", {}, at("span.mp-code-badge", {}, mpInfo.roomCode), shareBtn, leaveBtn)
+      );
+
+      rosterWrap.replaceChildren(
+        at("span.mp-label", {}, `Drivers (${r.players.length}/8)`),
+        ...r.players.map(p => at("div.mp-peer", {},
+          at("span.mp-swatch", { style: `background:${paintHex(p.paint)}` }),
+          at("span", {}, p.name + (p.id === mpInfo.selfId ? " (You)" : "")),
+          p.id === r.hostId ? at("span.mp-badge", {}, "Host") : null
+        ))
+      );
+
+      leftCol.replaceChildren(roomHeader, rosterWrap, errEl);
+
+      if (isHost) {
+        let modeBtns = [
+          ["free", "Free Roam"],
+          ["race", "Race Mode"]
+        ].map(([id, label]) => {
+          let b = mkBtn(label, () => n.emit("mpHostConfig", { mode: id }));
+          b.setAttribute("aria-checked", r.mode === id);
+          return b;
+        });
+
+        let mapBtns = [
+          ["highway", "Bayshore Highway"],
+          ["forest", "Komorebi Forest"]
+        ].map(([id, label]) => {
+          let b = mkBtn(label, () => n.emit("mpHostConfig", { map: id }));
+          b.setAttribute("aria-checked", r.map === id);
+          return b;
+        });
+
+        configWrap.replaceChildren(
+          at("span.mp-label", {}, "Session Mode"),
+          at("div.mp-row", {}, ...modeBtns),
+          at("span.mp-label", { style: "margin-top:.6rem" }, "Map"),
+          at("div.mp-row", {}, ...mapBtns)
+        );
+
+        let routeBtns = routes.map(rt => {
+          let b = mkBtn(rt.name, () => n.emit("mpHostConfig", { route: rt.id, mode: "race" }));
+          b.setAttribute("aria-checked", activeRoute?.id === rt.id);
+          return b;
+        });
+        routeWrap.style.display = r.mode === "race" ? "flex" : "none";
+        routeWrap.replaceChildren(
+          at("span.mp-label", {}, "Race Circuit"),
+          at("div.mp-row", {}, ...routeBtns)
+        );
+
+        let condBtns = L0.map(c => {
+          let b = mkBtn(c.name, () => n.emit("mpHostConfig", { cond: c.id }));
+          b.setAttribute("aria-checked", r.cond === c.id);
+          return b;
+        });
+        condWrap.replaceChildren(
+          at("span.mp-label", {}, "Weather & Light"),
+          at("div.mp-row", {}, ...condBtns)
+        );
+
+        let goLabel = r.mode === "race" ? `Start Race (${activeRoute?.name || "Circuit"})` : "Start Free Roam";
+        let goBtn = mkBtn(goLabel, () => n.emit("mpStartSession", {
+          mode: r.mode,
+          map: r.map,
+          route: activeRoute?.id || r.route,
+          cond: r.cond
+        }), ".is-primary");
+        let resumeBtn = n.isDriving?.() ? mkBtn("Back to Drive", () => n.emit("resume")) : null;
+        launchWrap.replaceChildren(goBtn, resumeBtn);
+        rightCol.replaceChildren(configWrap, routeWrap, condWrap, launchWrap);
+      } else {
+        let resumeBtn = (r.phase === "roam" || r.phase === "racing" || r.phase === "countdown")
+          ? mkBtn(r.phase === "roam" ? "Join Free Roam" : "Join Race", () => n.emit("mpJoinActive"), ".is-primary")
+          : null;
+        rightCol.replaceChildren(
+          at("div.mp-block", {},
+            at("span.mp-label", {}, "Host Selection"),
+            at("p.line", { style: "margin-top:0" }, `Mode: ${r.mode === "race" ? `Race Mode (${activeRoute?.name || r.route})` : "Free Roam"}`),
+            at("p.line", { style: "margin-top:0" }, `Map: ${r.map === "highway" ? "Bayshore Highway" : "Komorebi Forest"}`),
+            at("p.line", { style: "margin-top:0" }, `Weather: ${(L0.find(c => c.id === r.cond) || L0[0]).name}`)
+          ),
+          resumeBtn ? at("div.mp-row", {}, resumeBtn) : null
+        );
+      }
+    }
+
+    render();
+    return {
+      el: at("section.screen.s-multi", { "aria-label": "Online Multiplayer" },
+        at("header", {}, at("h1", {}, "Multiplayer"), subEl),
+        wrap,
+        Mr(["ok", "Select"], ["back", "Back"])
+      ),
+      first: nameInput,
+      sync: render,
+      back: () => n.isDriving?.() ? n.emit("resume") : n.go("menu", { focus: 4 })
+    };
   }
 
   function Fb(n, t = {}) {
@@ -23862,15 +24134,27 @@ void main(){
       d = e ? at("dl.facts", {}, (t.facts || []).map(([v, m]) => at("div", {}, at("dt", {}, v), at("dd", {}, m)))) : at("table.sections", {
         class: (t.sections || []).some(v => v.delta != null) ? "sections" : "sections is-first"
       }, at("tbody", {}, (t.sections || []).map(f))),
+      mpTable = t.mpMode ? at("table.mp-results", {}, at("tbody", {}, (t.mpResults || []).map((row, idx) => at("tr", {},
+        at("th", {}, `#${idx + 1} ${row.name}`),
+        at("td", {}, yr(row.timeMs / 1000))
+      )))) : null,
+      actionsEl = t.mpMode
+        ? at("nav.actions", {},
+            t.mpIsHost && Fo("Race Again", () => n.emit("mpStartSession", { mode: "race", route: t.route })),
+            t.mpIsHost && Fo("Free Roam", () => n.emit("mpToRoam")),
+            Fo("Room Lobby", () => n.go("multiplayer")),
+            Fo("Leave Room", () => { n.emit("mpLeave"); h("menu")(); })
+          )
+        : at("nav.actions", {}, Fo("Again", () => n.send("restart")), Fo("Other route", h("routes")), Fo("Main menu", h("menu"))),
       p = at("section.screen.s-result", {
         "aria-label": "Result"
       }, at("header", {}, at("h1", {}, r ? s(i) : "No result"), at("p.sub", {}, t.name || ""), at("p", {
         class: l ? "news is-best" : "news"
-      }, u)), at("div.prize", {}, Ci(qh(t.medal), "coin"), at("p", {}, at("b", {}, t.medal ? Xh[t.medal] : "No medal yet"), t.next && at("span", {}, je(e ? "{0} from {1}" : "{0} up to {1}", je(Xh[t.next.medal]), s(t.next.value))))), d, at("nav.actions", {}, Fo("Again", () => n.send("restart")), Fo("Other route", h("routes")), Fo("Main menu", h("menu"))), Mr(["ok", "Select"]));
+      }, u)), at("div.prize", {}, Ci(qh(t.medal), "coin"), at("p", {}, at("b", {}, t.medal ? Xh[t.medal] : "No medal yet"), t.next && at("span", {}, je(e ? "{0} from {1}" : "{0} up to {1}", je(Xh[t.next.medal]), s(t.next.value))))), t.mpMode ? at("div.sections", {}, d, mpTable) : d, actionsEl, Mr(["ok", "Select"]));
     return {
       el: p,
       first: p.querySelector(".actions .entry"),
-      back: h("menu")
+      back: t.mpMode ? () => n.go("multiplayer") : h("menu")
     }
   }
   var U8 = [
@@ -23975,7 +24259,7 @@ void main(){
       any: p => u.classList.contains("is-hidden") ? p === "Pointer" ? !1 : (a(!1), !0) : p === "h" || p === "H" ? (a(!0), !0) : !1
     }
   }
-  var B8 = ["routes", "conditions", "garage", "settings"],
+  var B8 = ["routes", "conditions", "garage", "settings", "multiplayer"],
     H8 = {
       loading: _b,
       title: $b,
@@ -23984,6 +24268,7 @@ void main(){
       conditions: Ib,
       garage: Ob,
       settings: Nb,
+      multiplayer: Mb,
       pause: Tb,
       result: Fb,
       photo: Db
@@ -24072,6 +24357,8 @@ void main(){
         onTab: B => !!m?.tab?.(B),
         onAny: B => !!M || !!m?.any?.(B)
       }),
+      mpTags = at("div.mp-tags"),
+      mpGetter = () => null,
       R = {
         store: s,
         emit: _,
@@ -24081,6 +24368,8 @@ void main(){
         garage: () => d,
         input: () => I.mode,
         info: () => y,
+        mp: () => mpGetter(),
+        isDriving: () => !!x,
         nextLantern: () => z.nearestLantern(),
         lanterns: () => ({
           found: v.lanterns.filter(B => B.found).length,
@@ -24160,13 +24449,49 @@ void main(){
       }).finished.then(() => Z.remove(), () => {})
     }
     let D = matchMedia("(pointer: coarse)").matches;
-    return I.setMode(D ? "touch" : "keys"), a.addEventListener("ui-back", L), A.addEventListener("change", T), u.append(z.el, l, a, o, p), n.append(u), {
+    return I.setMode(D ? "touch" : "keys"), a.addEventListener("ui-back", L), A.addEventListener("change", T), u.append(mpTags, z.el, l, a, o, p), n.append(u), {
       setScreen: O,
       toast: N,
       get screen() {
         return g
       },
       settings: f,
+      setMultiplayer(fn) {
+        mpGetter = fn;
+      },
+      syncMultiplayer() {
+        g === "multiplayer" && m?.sync?.();
+      },
+      updateMultiplayerOverlay({ room, selfId, rows, tags }) {
+        if (room && x) {
+          let htmlRows = [`<div class="mp-hud-room">ROOM ${room.mode === "race" ? "RACE" : "ROAM"} • ${rows.length} LIVE</div>`];
+          for (let rw of rows) {
+            htmlRows.push(`<div class="mp-hud-row${rw.isMe ? " is-me" : ""}"><span>${rw.rank}. ${rw.label}</span><span>${rw.metric}</span></div>`);
+          }
+          let sHtml = htmlRows.join("");
+          z.mpHud._last !== sHtml && (z.mpHud._last = sHtml, z.mpHud.innerHTML = sHtml);
+        } else if (z.mpHud._last) {
+          z.mpHud._last = "";
+          z.mpHud.innerHTML = "";
+        }
+        if (tags && tags.length && x && !m) {
+          while (mpTags.children.length < tags.length) {
+            let el = at("div.mp-tag", {}, at("span.mp-swatch"), at("span.mp-tname"));
+            mpTags.append(el);
+          }
+          for (let idx = 0; idx < mpTags.children.length; idx++) {
+            let el = mpTags.children[idx], tg = tags[idx];
+            if (!tg) { el.style.display = "none"; continue; }
+            el.style.display = "flex";
+            el.firstChild.style.background = tg.color;
+            el.lastChild.textContent = tg.text;
+            el.style.transform = `translate3d(${tg.x.toFixed(1)}px,${tg.y.toFixed(1)}px,0) translate(-50%,-100%)`;
+            el.style.opacity = tg.opacity;
+          }
+        } else {
+          for (let idx = 0; idx < mpTags.children.length; idx++) mpTags.children[idx].style.display = "none";
+        }
+      },
       showHud(B, U) {
         x = B || null, z.show(x, U), x && m && O(null), u.classList.toggle("is-driving", !!x && !m), x && A.matches && setTimeout(T)
       },
@@ -55500,12 +55825,12 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
     return e.setAttribute("position", t(e.attributes.position)), e.setAttribute("normal", t(e.attributes.normal)), e
   };
 
-  function b6(n, t) {
+  function b6(n, t, opts = {}) {
     let {
       M: e,
       u: i
     } = g6(n), s = new fn, r = new fn;
-    s.name = "car", s.add(r);
+    s.name = opts.remote ? "remoteCar" : "car", s.add(r);
     let a = (M, $, E, S) => {
         let A = new Xt(E);
         return A.name = $, A.frustumCulled = !1, si(A, e[$], {
@@ -55592,7 +55917,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         v += ($ - v) * .35, p += (E - p) * .08, h && h.quaternion.setFromAxisAngle(h.userData.axis, v), d && c.visible && (m = !m) && d.update({
           steer: v,
           look: p
-        }), s.updateMatrixWorld(!0), this.settlePrevious(), this.publish(M)
+        }), s.updateMatrixWorld(!0), this.settlePrevious(), opts.remote ? (i.uBrake.value = M.braking ? 1 : 0, i.uLights.value = M.lights ?? 1) : this.publish(M)
       },
       publish(M) {
         Ot.uCarInv.value.copy(s.matrixWorld).invert(), Ot.uCarOn.value = 1, w.forEach((S, A) => Ot.uHeadPos.value[A].copy(S).applyMatrix4(s.matrixWorld)), Ot.uHeadDir.value.set(0, -.09, 1).normalize().transformDirection(s.matrixWorld), Ot.uBrakePos.value.set(0, .55, -2.5).applyMatrix4(s.matrixWorld);
@@ -57262,7 +57587,8 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
     ui: r,
     fx: a,
     canvas: o,
-    quality: l
+    quality: l,
+    modelData: mpModelData
   }) {
     let {
       layout: c
@@ -57303,6 +57629,99 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
       time: 0,
       exposure: 1
     }, b = A6(o, V), y = t.home, w = new Set(ur.get("lanterns") || []), _ = () => ur.get("bests") || {}, M = () => r.settings;
+    let mpRemoteCars = new Map(), mpFreePool = [], mpTagVec = new X(), mpResultData = null;
+    let mpGetPaint = id => C0.find(Vt => Vt.id === id) || C0[0];
+    let mpReleaseCars = () => {
+      for (let rig of mpRemoteCars.values()) { rig.root.visible = !1; mpFreePool.push(rig); }
+      mpRemoteCars.clear();
+    };
+    let mpEnsureCar = (id, meta) => {
+      let rig = mpRemoteCars.get(id);
+      if (!rig && mpModelData) {
+        rig = mpFreePool.pop() || b6(n, mpModelData, { remote: !0 });
+        mpRemoteCars.set(id, rig);
+      }
+      if (rig && meta) {
+        let pC = mpGetPaint(meta.paint), rC = z0.find(Vt => Vt.id === meta.rim) || z0[0];
+        if (rig._lastP !== pC.id || rig._lastR !== rC.id) {
+          rig.setPaint(pC); rig.setRim(rC.srgb);
+          rig._lastP = pC.id; rig._lastR = rC.id;
+        }
+      }
+      return rig;
+    };
+    let mpCurrentMap = (Wc.get("map") || ur.get("map") || "forest") === "highway" ? "highway" : "forest";
+    let mp = createMultiplayerManager({
+      onStateChange(st) {
+        r.syncMultiplayer();
+        for (let id of [...mpRemoteCars.keys()]) {
+          if (!st.peers.has(id)) {
+            let rig = mpRemoteCars.get(id);
+            rig.root.visible = !1; mpFreePool.push(rig); mpRemoteCars.delete(id);
+          }
+        }
+      },
+      onMapMismatch(roomMap, roomCode) {
+        ur.set("map", roomMap);
+        let u2 = new URL(location.href);
+        u2.searchParams.set("map", roomMap);
+        u2.searchParams.set("room", roomCode);
+        location.assign(u2.toString());
+      },
+      onToast(txt) { r.toast(txt); },
+      onRaceUpdate(room) {
+        if (x.mode === "result" && mpResultData && x.mpMode === "race") {
+          mpResultData.mpResults = room.results || [];
+          mpResultData.mpIsHost = mp.state.isHost;
+          r.setScreen("result", mpResultData);
+        }
+      },
+      onSessionStart(room, isLateJoin) {
+        mpLaunchRoomSession(room, isLateJoin);
+      }
+    });
+    r.setMultiplayer(() => mp.state);
+
+    function mpLaunchRoomSession(room, isLateJoin = false) {
+      if (!room) return;
+      let slot = room.slots?.[mp.state.selfId] ?? 0;
+      let isRace = room.mode === "race";
+      E(async () => {
+        S(room.cond || x.cond);
+        i && (i.root.visible = !1);
+        x.drift.reset(); x.race = null; x.countdown = null; x.hudOff = !1; x.missed = 0;
+        x.mpMode = isRace ? "race" : "free";
+        x.mpRaceId = room.raceId || 0;
+        x.mpStartAtMs = room.startAtMs || 0;
+        x.kind = isRace ? "time" : "free";
+        x.sections = [];
+        mpResultData = null;
+
+        if (!isRace) {
+          $(gridStartPose(t.freeStart || y, slot, mpCurrentMap === "highway"));
+          t.gates?.hide();
+        } else {
+          let Vt = c.routes.find(Y => Y.id === room.route) || c.routes[0];
+          x.race = k6(Vt, null);
+          $(gridStartPose(Vt.start, slot, mpCurrentMap === "highway"));
+          t.gates?.show(Vt);
+          let rem = (room.startAtMs - mp.serverNowMs()) / 1000;
+          if (!isLateJoin && rem > 0.05) {
+            x.countdown = rem;
+            x.lastCount = Math.ceil(rem) + 1;
+          } else {
+            x.countdown = null;
+            x.race.start();
+            x.race.time = Math.max(0, -rem);
+          }
+        }
+        g.set(x.view || "chase");
+        x.mode = "drive"; x.paused = !1;
+        r.showHud(x.kind, { route: isRace ? room.route : undefined });
+        b.enable(!0); x.rev = 0;
+        x.music("drive");
+      });
+    }
 
     function $(K, lt = 0) {
       p.reset(K.x, K.z, K.heading, lt), p.clearTrail(), g.snap(), n.post.reset = !0, n.probe.warm = 0, n.shadows.force = !0, e.update(v)
@@ -57341,7 +57760,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
       conditions: It
     }) {
       await E(async () => {
-        if (S(It || x.cond), i && (i.root.visible = !1), x.drift.reset(), x.race = null, x.countdown = null, x.hudOff = !1, x.missed = 0, x.kind = K, x.sections = [], K === "free") $(t.freeStart || y);
+        if (S(It || x.cond), i && (i.root.visible = !1), x.drift.reset(), x.race = null, x.countdown = null, x.hudOff = !1, x.missed = 0, x.mpMode = null, x.kind = K, x.sections = [], K === "free") $(t.freeStart || y);
         else {
           let Vt = c.routes.find(Y => Y.id === lt) || c.routes[0];
           x.race = k6(Vt, K === "time" ? ur.get("ghost:" + Vt.id) : null), $(Vt.start), x.countdown = 3.4, t.gates?.show(Vt)
@@ -57394,8 +57813,25 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
           time: Y,
           splits: $t,
           ghost: x.race.ghost
-        })), setTimeout(() => {
-          x.music("result"), r.setScreen("result", {
+        }));
+        if (x.mpMode === "race" && mp.active) {
+          mp.sendRaceFinish(x.mpRaceId, Y * 1000);
+          mpResultData = {
+            mode: "time",
+            route: K.id,
+            name: K.name,
+            time: Y,
+            best: oe,
+            medal: ee,
+            sections: ue,
+            next: q,
+            mpMode: "race",
+            mpIsHost: mp.state.isHost,
+            mpResults: mp.state.room?.results || []
+          };
+        }
+        setTimeout(() => {
+          x.music("result"), r.setScreen("result", mpResultData || {
             mode: "time",
             route: K.id,
             name: K.name,
@@ -57614,6 +58050,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
     }
 
     function mt(K, lt = {}) {
+      if (mtOrigExtra(K, lt)) return;
       K === "start" ? (s.resume?.(), x.music("menu"), x.want = "menu", E(() => U(x.want))) : K === "switchMap" ? (() => {
         let nextMap = ((new URLSearchParams(location.search).get("map") || ur.get("map") || "forest") === "highway") ? "forest" : "highway";
         ur.set("map", nextMap);
@@ -57670,8 +58107,29 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
     function At(K) {
       let lt = C0.find(Vt => Vt.id === K.paint) || C0[0],
         It = z0.find(Vt => Vt.id === K.rim) || z0[0];
-      e.setPaint(lt), e.setRim(It.srgb), n.post.reset = !1
+      e.setPaint(lt), e.setRim(It.srgb), n.post.reset = !1;
+      mp.active && mp.updateProfile({ paint: lt.id, rim: It.id });
     }
+    let mtOrigExtra = (K, lt) => {
+      if (K === "mpJoin") {
+        let gData = ur.get("garage") || {};
+        mp.connect(lt.code, {
+          name: lt.name || ur.get("mpName") || "Driver",
+          paint: gData.paint || C0[0].id,
+          rim: gData.rim || z0[0].id,
+          map: mpCurrentMap
+        });
+        return !0;
+      }
+      if (K === "mpLeave") { mp.disconnect(); mpReleaseCars(); x.mpMode = null; return !0; }
+      if (K === "mpProfile") { mp.updateProfile(lt); return !0; }
+      if (K === "mpHostConfig") { mp.setHostConfig(lt); return !0; }
+      if (K === "mpStartSession") { mp.startSession(lt); return !0; }
+      if (K === "mpToRoam") { mp.startSession({ mode: "free", cond: x.cond }); return !0; }
+      if (K === "mpJoinActive") { mp.state.room && mpLaunchRoomSession(mp.state.room, !0); return !0; }
+      if (K === "mpToast") { r.toast(lt.text); return !0; }
+      return !1;
+    };
     let Kt = "",
       Ft = 0;
 
@@ -57744,15 +58202,16 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
       let lt = b.poll(K);
       lt.autoGears = M().gears !== "manual" || b.device === "touch";
       let It = x.mode === "drive" && !x.paused;
-      if (It || x.mode === "result") {
+      if (It || x.mode === "result" || (mp.active && x.mode === "drive")) {
+        let activePause = x.mode === "drive" && x.paused;
         if (x.countdown !== null) {
-          x.countdown -= K;
+          x.countdown = (x.mpMode === "race" && x.mpStartAtMs) ? (x.mpStartAtMs - mp.serverNowMs()) / 1000 : (x.countdown - K);
           let yt = Math.ceil(x.countdown);
           yt !== x.lastCount && (x.lastCount = yt, s.oneShot(yt > 0 ? "countdown" : "go")), x.rev += (lt.throttle - x.rev) * Math.min(1, K * 6), lt.throttle = 0, lt.brake = 0, lt.handbrake = 1, lt.steer = 0, x.countdown <= 0 && (x.countdown = null, x.race.start())
         }
-        x.mode === "result" && (lt.throttle = 0, lt.brake = .7, lt.steer = 0, lt.handbrake = Math.abs(v.speed) < 2 ? 1 : 0), p.step(K, lt);
+        (x.mode === "result" || activePause) && (lt.throttle = 0, lt.brake = .7, lt.steer = 0, lt.handbrake = Math.abs(v.speed) < 2 ? 1 : 0), p.step(K, lt);
         let $t = v;
-        if (v.impact > 1.2 && (g.addShake(Math.min(1, v.impact * .09) * x.shake), b.rumble(v.impact * .12, v.impact * .08, 140)), p.isStuck && It && (x.stuckT = (x.stuckT || 0) + K) > 2.5 ? (x.stuckT = 0, I()) : p.isStuck || (x.stuckT = 0), v.gear !== ot && (v.gear > 0 && ot > 0 && s.oneShot("shift"), ot = v.gear), It && x.race && x.countdown === null) {
+        if (v.impact > 1.2 && It && (g.addShake(Math.min(1, v.impact * .09) * x.shake), b.rumble(v.impact * .12, v.impact * .08, 140)), p.isStuck && It && (x.stuckT = (x.stuckT || 0) + K) > 2.5 ? (x.stuckT = 0, I()) : p.isStuck || (x.stuckT = 0), v.gear !== ot && (v.gear > 0 && ot > 0 && s.oneShot("shift"), ot = v.gear), It && x.race && x.countdown === null) {
           let yt = x.race.update(K, $t.pos[0], $t.pos[2], m(), $t.speed);
           yt === "checkpoint" && (s.oneShot("checkpoint"), t.gates?.next(x.race.next)), yt === "finish" ? T() : x.race.missed && x.race.off < 8 && x.missed !== x.race.next && (x.missed = x.race.next, r.toast(b.device === "keyboard" ? "Gate missed. R puts you in front of it." : "Gate missed. Reset puts you in front of it.", {
             icon: "reset"
@@ -57798,6 +58257,72 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
           Ht = $t.z - yt[14];
         St.waterPan = (ue * yt[0] + Ht * yt[2]) / Math.max(4, Math.hypot(ue, Ht))
       }
+      if (mp.active) {
+        x.mode === "drive" && mp.sendPose(v, x.race ? (x.race.finished ? 1 : x.race.progress) : 0);
+        let sampled = mp.samplePeers(performance.now(), K),
+          mpPeersMini = [],
+          mpTagsList = [],
+          mpRows = [],
+          sw = innerWidth,
+          sh = innerHeight;
+        for (let [pid, rec] of sampled) {
+          let rig = mpEnsureCar(pid, rec.meta);
+          let hasPos = rec.snaps.length > 0;
+          if (rig) {
+            rig.root.visible = !!hasPos && (x.mode === "drive" || x.mode === "result");
+            if (hasPos) {
+              rig.update(rec.render);
+              let pCol = mpGetPaint(rec.meta.paint).srgb;
+              mpPeersMini.push({ x: rec.render.pos[0], z: rec.render.pos[2], color: pCol });
+              if (x.mode === "drive" && !x.paused) {
+                mpTagVec.set(rec.render.pos[0], rec.render.pos[1] + 2.05, rec.render.pos[2]).project(g.camera);
+                let dist = Math.hypot(rec.render.pos[0] - v.pos[0], rec.render.pos[2] - v.pos[2]);
+                if (mpTagVec.z < 1 && mpTagVec.z > -1 && dist < 260 && Math.abs(mpTagVec.x) < 1.15 && Math.abs(mpTagVec.y) < 1.15) {
+                  let spdKmh = Math.round(Math.abs(rec.render.speed || 0) * 3.6);
+                  mpTagsList.push({
+                    x: (mpTagVec.x * .5 + .5) * sw,
+                    y: (-mpTagVec.y * .5 + .5) * sh,
+                    color: pCol,
+                    text: `${rec.meta.name} • ${spdKmh} km/h`,
+                    opacity: dist < 180 ? 0.92 : Math.max(0.25, 1 - (dist - 180) / 80)
+                  });
+                }
+              }
+            }
+          }
+        }
+        let st = mp.state;
+        if (st.room) {
+          let resultsById = new Map((st.room.results || []).map(res => [res.id, res.timeMs]));
+          let list = (st.room.players || []).map(pl => {
+            let isMe = pl.id === st.selfId;
+            let prog = isMe ? (x.race ? (x.race.finished ? 1 : x.race.progress) : 0) : (st.peers.get(pl.id)?.render.progress || pl.progress || 0);
+            let finMs = resultsById.get(pl.id);
+            return {
+              id: pl.id,
+              isMe,
+              label: pl.name,
+              finMs,
+              prog,
+              metric: finMs != null ? yr(finMs / 1000) : st.room.mode === "race" ? `${Math.round(prog * 100)}%` : `${Math.round(Math.abs((isMe ? v.speed : st.peers.get(pl.id)?.render.speed || 0) * 3.6))} km/h`
+            };
+          });
+          if (st.room.mode === "race") {
+            list.sort((ra, rb2) => {
+              if (ra.finMs != null && rb2.finMs != null) return ra.finMs - rb2.finMs;
+              if (ra.finMs != null) return -1;
+              if (rb2.finMs != null) return 1;
+              return rb2.prog - ra.prog;
+            });
+          }
+          mpRows = list.map((rw, idx) => ({ ...rw, rank: idx + 1 }));
+        }
+        wt.mpPeers = mpPeersMini;
+        r.updateMultiplayerOverlay({ room: st.room, selfId: st.selfId, rows: mpRows, tags: mpTagsList });
+      } else {
+        wt.mpPeers = null;
+        r.updateMultiplayerOverlay({ room: null, selfId: null, rows: [], tags: [] });
+      }
       if (St.rain = x.cond === "rain" ? 1 : 0, St.wind = Ot.uWind.value.z, St.paused = x.paused, St.forest = t.forestAt?.(v.pos[0], v.pos[2]) ?? .8, s.update(K, St), x.mode === "drive" && !x.paused) {
         wt.speed = Math.abs(v.speed), wt.rpm = oe, wt.gear = x.countdown === null ? v.gear : 1, wt.nitro = v.nitro ?? 1, wt.nitroActive = !!v.nitroActive, wt.x = v.pos[0], wt.z = v.pos[2], wt.heading = m();
         let $t = x.race;
@@ -57825,7 +58350,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
       }
     }
     return document.addEventListener("visibilitychange", () => {
-      document.hidden && k()
+      document.hidden && !mp.active && k()
     }), B(), {
       frame: Wt,
       onAction: mt,
@@ -57834,6 +58359,7 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
       input: b,
       state: x,
       play: C,
+      mp,
       toMenu: O,
       setConditions: S,
       applySettings: Jt,
@@ -58070,7 +58596,8 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
       ui: Ws,
       fx: c,
       canvas: n1,
-      quality: i
+      quality: i,
+      modelData: r
     }), window.__game = fr, window.__engine = e, window.__world = s, window.__car = a, window.__fx = c, fr.applyGarage(ur.get("garage") || {}), Vc() > 1 && (Ws.settings.quality = "auto"), fr.applySettings(), Vc() > 1 && (i.set("low"), i.top = 1), fr.setConditions(ur.get("conditions") || "sun"), Wu(.9, "Light and colour"), window.__programs = await e.warm(m => window.__lost || Ws.setProgress(.9 + .07 * m, "Light and colour")), Wu(.97, "The last leaves");
     for (let m = 0; m < 3; m++) fr.frame(1 / 60), await new Promise(g => setTimeout(g, 0));
     Wu(1, "Ready");
@@ -58084,9 +58611,12 @@ void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.
         })), requestAnimationFrame(v)
       };
     if (requestAnimationFrame(v), await new Promise(m => setTimeout(m, 350)), !window.__lost) {
-      Wc.has("play") || Ws.setScreen("title");
+      let joinCode = Wc.get("room")?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 12);
+      joinCode && joinCode.length >= 2 ? Ws.setScreen("multiplayer") : Wc.has("play") || Ws.setScreen("title");
       for (let [m, g] of F6) fr.onAction(m, g);
-      fr.state.mode = "menu", e.timing = !0, Wc.has("play") && await fr.play({
+      fr.state.mode = "menu", e.timing = !0, joinCode && joinCode.length >= 2 ? fr.onAction("mpJoin", {
+        code: joinCode
+      }) : Wc.has("play") && await fr.play({
         mode: Wc.get("play") || "free",
         route: Wc.get("route"),
         conditions: Wc.get("w") || "sun"
